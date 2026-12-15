@@ -10,10 +10,14 @@ import db.TableData;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import javax.swing.BorderFactory;
@@ -22,7 +26,7 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 
-/** Home page for an employee (USER role): next shift, own numbers, upcoming shifts and recent requests. */
+/** Home page for an employee (USER role): next shift, own numbers, shift calendar, upcoming shifts and recent requests. */
 public class EmployeeHomePanel extends JPanel implements Refreshable {
 
     private final UserSession session;
@@ -34,6 +38,8 @@ public class EmployeeHomePanel extends JPanel implements Refreshable {
     private final JTable shifts = UiUtil.newTable();
     private final JTable requests = UiUtil.newTable();
     private final JTextArea sql = UiUtil.sqlArea();
+    private final ShiftCalendar calendar = new ShiftCalendar(this::showMonth);
+    private boolean firstLoad = true;
 
     public EmployeeHomePanel(UserSession session, OverviewPanel.Navigator nav) {
         super(new BorderLayout());
@@ -48,10 +54,22 @@ public class EmployeeHomePanel extends JPanel implements Refreshable {
         kpis.add(kpi(2, "Requests waiting", "Leave"));
         kpis.add(kpi(3, "Late this month", "Schedules"));
 
-        JPanel lists = new JPanel(new GridLayout(1, 2, 12, 0));
+        JPanel side = new JPanel(new GridLayout(2, 1, 0, 12));
+        side.setOpaque(false);
+        side.add(Theme.card("My upcoming shifts", Theme.tableScroll(shifts)));
+        side.add(Theme.card("My recent leave requests", Theme.tableScroll(requests)));
+
+        JPanel lists = new JPanel(new GridBagLayout());
         lists.setOpaque(false);
-        lists.add(Theme.card("My upcoming shifts", Theme.tableScroll(shifts)));
-        lists.add(Theme.card("My recent leave requests", Theme.tableScroll(requests)));
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.BOTH;
+        c.weighty = 1;
+        c.weightx = 0.6;
+        lists.add(Theme.card(calendar), c);
+        c.gridx = 1;
+        c.weightx = 0.4;
+        c.insets = new Insets(0, 12, 0, 0);
+        lists.add(side, c);
 
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.setOpaque(false);
@@ -112,11 +130,30 @@ public class EmployeeHomePanel extends JPanel implements Refreshable {
 
             TableData req = LeaveDao.list(session.employeeId, null, null);
             UiUtil.setData(requests, req);
+
+            YearMonth ym = firstLoad ? YearMonth.from(today) : calendar.month();
+            firstLoad = false;
+            loadMonth(ym, today);
         } catch (Exception ex) {
             SqlErrorHandler.show(this, "Load home page", ex);
         } finally {
             sql.setText(SqlTrace.dump());
         }
+    }
+
+    private void showMonth(YearMonth ym) {
+        SqlTrace.clear();
+        try {
+            loadMonth(ym, DBConnection.referenceDate());
+        } catch (Exception ex) {
+            SqlErrorHandler.show(this, "Load shift calendar", ex);
+        } finally {
+            sql.setText(SqlTrace.dump());
+        }
+    }
+
+    private void loadMonth(YearMonth ym, LocalDate today) throws Exception {
+        calendar.show(ym, today, QueryDao.monthCalendar(session.employeeId, ym.atDay(1), ym.atEndOfMonth()));
     }
 
     private static String hhmm(Object time) {

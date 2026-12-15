@@ -165,6 +165,9 @@ public final class Theme {
             Map.entry("ADMIN", BLUE), Map.entry("MANAGER", BLUE), Map.entry("USER", GREY)
     );
 
+    /** {foreground, background} for a status value, or null. */
+    public static Color[] statusColors(String status) { return STATUS.get(status); }
+
     /** Table renderer: padded cells, friendly values, colored "pill" for status columns. */
     public static final class CellRenderer extends DefaultTableCellRenderer {
         private Color pill;

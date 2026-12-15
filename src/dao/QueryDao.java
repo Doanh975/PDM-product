@@ -244,6 +244,27 @@ public final class QueryDao {
               + "ORDER BY sa.WorkDate, s.StartTime", employeeId, from);
     }
 
+    /** One month of an employee's calendar: shifts (with attendance), leave requests and public holidays. */
+    public record MonthCalendar(TableData shifts, TableData leave, TableData holidays) {}
+
+    public static MonthCalendar monthCalendar(int employeeId, LocalDate first, LocalDate last) throws SQLException {
+        try (Connection c = DBConnection.getConnection()) {
+            TableData shifts = Jdbc.query(c,
+                    "SELECT sa.WorkDate, s.ShiftName, s.StartTime, s.EndTime, sa.AssignmentStatus, a.AttendanceStatus\n"
+                  + "FROM ShiftAssignment sa JOIN Shift s ON sa.ShiftID = s.ShiftID\n"
+                  + "LEFT JOIN Attendance a ON a.ShiftAssignmentID = sa.ShiftAssignmentID\n"
+                  + "WHERE sa.EmployeeID = ? AND sa.WorkDate BETWEEN ? AND ? AND sa.AssignmentStatus <> 'Cancelled'\n"
+                  + "ORDER BY sa.WorkDate, s.StartTime", employeeId, first, last);
+            TableData leave = Jdbc.query(c,
+                    "SELECT LeaveType, StartDate, EndDate, RequestStatus FROM LeaveRequest\n"
+                  + "WHERE EmployeeID = ? AND RequestStatus <> 'Rejected' AND StartDate <= ? AND EndDate >= ?",
+                    employeeId, last, first);
+            TableData holidays = Jdbc.query(c,
+                    "SELECT HolidayDate, HolidayName FROM PublicHoliday WHERE HolidayDate BETWEEN ? AND ?", first, last);
+            return new MonthCalendar(shifts, leave, holidays);
+        }
+    }
+
     /** Figures for an employee's home page. annualLeft is null when there is no Annual balance for the year. */
     public record MyNumbers(int lateThisMonth, BigDecimal overtimeThisMonth, int pendingRequests, BigDecimal annualLeft) {}
 

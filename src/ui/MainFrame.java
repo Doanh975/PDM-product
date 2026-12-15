@@ -8,7 +8,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GraphicsEnvironment;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -117,8 +119,10 @@ public class MainFrame extends JFrame {
         });
 
         getContentPane().add(tabs, BorderLayout.CENTER);
-        setPreferredSize(new Dimension(1360, 840));
-        setMinimumSize(new Dimension(1100, 680));
+        // 1560 x 960 by default, smaller on screens that cannot fit it (e.g. a 13" laptop)
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setPreferredSize(new Dimension(Math.min(1560, screen.width - 40), Math.min(960, screen.height - 40)));
+        setMinimumSize(new Dimension(Math.min(1100, screen.width), Math.min(680, screen.height)));
         pack();
         setLocationRelativeTo(null);
         loadSelectedTab(false);
